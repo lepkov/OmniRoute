@@ -22,21 +22,29 @@ import { SseOutputScanner, isEventStreamResponse } from "./firstOutputStream.ts"
 /**
  * What the per-target timer passes to its target so the dispatch can report first output.
  * `onAttemptStart` re-arms the budget when another account is tried for the same target after
- * the previous one had already produced output.
+ * the previous one had already produced output. `onSelectedConnection` reports which account
+ * the dispatch is using, so a timeout response can attribute a model lockout to that connection.
  */
-export type ComboFirstOutputHook = { onFirstOutput: () => void; onAttemptStart?: () => void };
+export type ComboFirstOutputHook = {
+  onFirstOutput: () => void;
+  onAttemptStart?: () => void;
+  onSelectedConnection?: (connectionId: string | null) => void;
+};
 
 /** The hook copied into `clientRawRequest` by the dispatch, or null outside a timed combo target. */
 export function getComboFirstOutputHook(clientRawRequest: unknown): ComboFirstOutputHook | null {
   if (!clientRawRequest || typeof clientRawRequest !== "object") return null;
   const hook = (clientRawRequest as { comboFirstOutput?: unknown }).comboFirstOutput;
   if (!hook || typeof hook !== "object") return null;
-  const { onFirstOutput, onAttemptStart } = hook as Record<string, unknown>;
+  const { onFirstOutput, onAttemptStart, onSelectedConnection } = hook as Record<string, unknown>;
   if (typeof onFirstOutput !== "function") return null;
   return {
     onFirstOutput: onFirstOutput as () => void,
     ...(typeof onAttemptStart === "function"
       ? { onAttemptStart: onAttemptStart as () => void }
+      : {}),
+    ...(typeof onSelectedConnection === "function"
+      ? { onSelectedConnection: onSelectedConnection as (connectionId: string | null) => void }
       : {}),
   };
 }

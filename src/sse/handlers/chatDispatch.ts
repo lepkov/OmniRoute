@@ -68,6 +68,9 @@ export async function dispatchChatWithAffinityEviction(
     args.provider,
     args.credentials?.connectionId
   );
+  // The per-target timer attributes a local timeout to the connection in use. Report it as
+  // each attempt starts so a stall on a sibling account is not blamed on the previous one.
+  runtimeOptions.comboFirstOutput?.onSelectedConnection?.(args.credentials?.connectionId || null);
 
   let dispatched: Awaited<ReturnType<typeof executeChatWithBreaker>>;
   try {
@@ -90,6 +93,9 @@ export async function dispatchChatWithAffinityEviction(
   // combo per-model timeout — never treat it as one.
   if ("localResourcePressureResult" in dispatched) {
     stopStallWatch();
+    // No upstream dispatch happened, so the reported connection was not stalled; clear
+    // it instead of attributing a later target deadline to an attempt that never ran.
+    runtimeOptions.comboFirstOutput?.onSelectedConnection?.(null);
     return dispatched;
   }
 
